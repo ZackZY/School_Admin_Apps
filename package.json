@@ -1,0 +1,24 @@
+{
+  "name": "school-admin-portal",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "api",
+    "web"
+  ],
+  "engines": {
+    "node": ">=20.19.0"
+  },
+  "scripts": {
+    "build": "npm run build -w api && npm run build -w web",
+    "start": "npm run start -w api",
+    "test": "npm run test -w api",
+    "test:e2e": "playwright test",
+    "dev:api": "npm run dev -w api",
+    "dev:web": "npm run dev -w web"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "typescript": "~5.9.3"
+  }
+}

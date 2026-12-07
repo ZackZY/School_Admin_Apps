@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+import { startTestApp } from '../api/test/support.js';
+
+let app: Awaited<ReturnType<typeof startTestApp>>;
+test.beforeEach(async () => { app = await startTestApp(); });
+test.afterEach(async () => { await app?.close(); });
+
+test('register a teacher from a class draft and complete both list flows', async ({ page }) => {
+  await page.goto(app.url);
+  await expect(page.getByText('There are no existing classes yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Teachers', exact: true }).click();
+  await expect(page.getByText('There are no existing teachers yet.')).toBeVisible();
+  await page.getByRole('link', { name: 'Add Teacher' }).click();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('link', { name: 'Classes', exact: true }).click();
+  await page.getByRole('link', { name: 'Add Class' }).click();
+  await page.getByLabel('Class Level').selectOption('Primary 1');
+  await page.getByLabel('Class Name').fill('Class 1A');
+  await page.getByLabel('Form Teacher').click();
+  await expect(page.getByText('No existing teachers.')).toBeVisible();
+  await page.getByRole('link', { name: 'Add a teacher' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Mary');
+  await page.getByLabel('Subject').selectOption('Mathematics');
+  await page.getByLabel('Email Address').fill('invalid');
+  await page.getByLabel('Work Contact Number').fill('123');
+  await page.getByRole('button', { name: 'Add Teacher' }).click();
+  await expect(page.getByText('This email address is invalid.')).toBeVisible();
+  await expect(page.getByText('Enter an 8-digit work contact number.')).toBeVisible();
+  await page.getByLabel('Email Address').fill('teachermary@gmail.com');
+  await page.getByLabel('Work Contact Number').fill('6812 9414');
+  await page.getByRole('button', { name: 'Add Teacher' }).click();
+  await expect(page.getByLabel('Class Name')).toHaveValue('Class 1A');
+  await expect(page.getByLabel('Class Level')).toHaveValue('Primary 1');
+  await expect(page.getByLabel('Form Teacher')).toHaveText('Mary');
+  await page.getByRole('button', { name: 'Add Class', exact: true }).click();
+  await expect(page.getByRole('row').last()).toHaveText(/Primary 1Class 1AMary/);
+  await page.reload();
+  await expect(page.getByRole('cell', { name: 'Class 1A' })).toBeVisible();
+  await page.getByRole('link', { name: 'Add Class' }).click();
+  await page.getByLabel('Form Teacher').click();
+  await expect(page.getByText('No form teachers available.')).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('link', { name: 'Teachers', exact: true }).click();
+  await expect(page.getByRole('row').last()).toHaveText(/MaryMathematicsteachermary@gmail.com6812 9414/);
+});
+
+test('assignment conflict preserves class fields and reloads eligible teachers', async ({ page, request }) => {
+  const teacher = { name: 'Ken', subject: 'Science', email: 'ken@example.com', contactNumber: '01234567' };
+  await request.post(app.url + '/api/teachers', { data: teacher });
+  await page.goto(app.url + '/classes/new');
+  await page.getByLabel('Class Level').selectOption('Primary 2');
+  await page.getByLabel('Class Name').fill('Class 2B');
+  await page.getByLabel('Form Teacher').press('ArrowDown');
+  await page.getByRole('button', { name: 'Ken' }).click();
+  await request.post(app.url + '/api/classes', { data: { level: 'Primary 1', name: 'Another class', teacherEmail: teacher.email } });
+  await page.getByRole('button', { name: 'Add Class', exact: true }).click();
+  await expect(page.getByText('This teacher is already assigned to a class.')).toBeVisible();
+  await expect(page.getByLabel('Class Name')).toHaveValue('Class 2B');
+  await page.getByLabel('Form Teacher').click();
+  await expect(page.getByText('No form teachers available.')).toBeVisible();
+});
