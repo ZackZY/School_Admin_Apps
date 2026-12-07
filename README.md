@@ -100,7 +100,20 @@ Errors use a meaningful JSON message, for example `{"error":"This teacher is alr
 
 ## Verification
 
-With Node.js and npm installed, run these commands in the repository root. Ensure PostgreSQL is healthy before starting the tests (`docker compose ps`).
+### Unit tests and continuous integration
+
+Run the shared teacher and class validation tests from the repository root with Node.js and npm.
+
+```sh
+npm ci
+npm run test:unit
+```
+
+The suite runs in memory and covers email normalization, work contact formats, required fields, and allowed subject and class-level choices. The [Unit tests workflow](.github/workflows/unit-tests.yml) runs the same commands on Node.js 22 for pushes and pull requests. A failing assertion fails the job.
+
+### API integration and browser tests
+
+Run these commands from the repository root. The integration and browser suites require PostgreSQL.
 
 ```sh
 npm ci
@@ -113,18 +126,9 @@ npm run test:e2e
 
 The API tests start a server on a random loopback port and check the assignment examples, JSON shapes, validation, email and phone normalization, and concurrent class assignment. The browser tests use the compiled React app and real API. Both suites create isolated PostgreSQL schemas and remove them on completion. The database user running the tests needs permission to create schemas. With Google Chrome already installed, set `BROWSER_CHANNEL=chrome` in your terminal to use it for the browser suite.
 
-For a manual review:
-
-1. Open Classes on a fresh database. Choose **Add Class**, select **Primary 1**, and enter **Class 1A**.
-2. Open **Form Teacher**, choose **Add a teacher**, and try submitting an invalid email or short phone number. Correct the fields and register Mary using the example request values.
-3. Confirm the class draft still contains its level and name and that Mary is selected. Save and refresh. The class table should show **Primary 1**, **Class 1A**, and **Mary**.
-4. Open Teachers and confirm Mary's subject, email, and formatted contact. Start another class and confirm the picker explains that no form teachers are available.
-
 ## Repository layout
 
 - `api/` contains the Express endpoints, PostgreSQL queries, schema migrations, and integration tests.
 - `web/` contains the React screens and Vite configuration.
 - `shared/` contains TypeScript contracts, form choices, and validation used by both applications.
 - `e2e/` contains the browser acceptance tests.
-
-Update this README when setup commands, configuration defaults, endpoints, assumptions, or hosting change. Update the ERD alongside any migration that changes the diagrammed schema.
